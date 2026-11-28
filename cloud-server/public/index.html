@@ -1,147 +1,1227 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Remote Control Dashboard</title>
+    <title>Function Remote Support</title>
+    <script src="/socket.io/socket.io.js"></script>
+
     <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #131b2e;
+            --panel2: #19243a;
+            --border: #283650;
+            --text: #e5ecf7;
+            --muted: #91a0b9;
+            --blue: #4788ff;
+            --green: #26c281;
+            --red: #ef5350;
+            --yellow: #f5b942;
+        }
+
+        * { box-sizing: border-box; }
+
         body {
             margin: 0;
-            padding: 0;
-            background-color: #1e1e2e;
-            color: #cdd6f4;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        button, input { font: inherit; }
+        button { cursor: pointer; }
+
+        /* LOGIN */
+        #login-screen {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 390px;
+            padding: 32px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+        }
+
+        .brand {
+            color: var(--blue);
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 25px;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            background: #0b1221;
+            color: white;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--blue); }
+
+        /* BUTTONS */
+        .btn {
+            padding: 11px 16px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: .2s;
+        }
+
+        .btn:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+        .btn-primary { background: var(--blue); color: white; }
+        .btn-success { background: var(--green); color: #071a12; }
+        .btn-danger { background: var(--red); color: white; }
+
+        .btn-secondary {
+            background: var(--panel2);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-block {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        /* DASHBOARD */
+        #dashboard {
+            display: none;
+            min-height: 100vh;
+        }
+
+        .topbar {
+            height: 70px;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .topbar-brand {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--blue);
+        }
+
+        .connection {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--yellow);
+        }
+
+        .dot.online { background: var(--green); }
+        .dot.offline { background: var(--red); }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            padding: 20px;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+        }
+
+        .sidebar-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .sidebar-heading h3 {
+            margin: 0;
+            font-size: 15px;
+        }
+
+        .count {
+            background: var(--panel2);
+            color: var(--blue);
+            padding: 5px 9px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .device-list {
             display: flex;
             flex-direction: column;
+            gap: 10px;
+        }
+
+        .device {
+            width: 100%;
+            text-align: left;
+            padding: 14px;
+            border-radius: 10px;
+            background: #0e1728;
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .device:hover { border-color: var(--blue); }
+
+        .device.selected {
+            border-color: var(--blue);
+            background: #17294a;
+        }
+
+        .device-top {
+            display: flex;
             align-items: center;
-            justify-content: center;
-            height: 100vh;
-            overflow: hidden;
+            gap: 10px;
         }
 
-        #header {
-            margin-bottom: 10px;
-            text-align: center;
+        .device-icon { font-size: 22px; }
+
+        .device-name {
+            font-size: 13px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
         }
 
-        h1 {
+        .device-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .empty-list {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* VIEWER */
+        .workspace {
+            padding: 24px;
+            min-width: 0;
+        }
+
+        .workspace-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .workspace-header h2 {
+            font-size: 19px;
+            margin: 0 0 5px;
+        }
+
+        .workspace-header p {
             margin: 0;
-            font-size: 1.5rem;
-            color: #89b4fa;
+            color: var(--muted);
+            font-size: 12px;
         }
 
-        #status {
-            font-size: 0.9rem;
-            color: #a6e3a1;
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        #viewer-container {
+        .viewer {
+            min-height: 400px;
+            height: min(70vh, 720px);
+            background: #050811;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
             position: relative;
-            border: 2px solid #45475a;
-            border-radius: 8px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-            background-color: #11111b;
-            max-width: 90vw;
-            max-height: 80vh;
-            cursor: crosshair;
         }
 
         #remote-screen {
-            display: block;
-            width: 100%;
+            display: none;
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
             height: auto;
-            max-height: 80vh;
             object-fit: contain;
+            cursor: crosshair;
+            user-select: none;
+            outline: none;
+        }
+
+        #remote-screen:focus-visible {
+            outline: 2px solid var(--blue);
+        }
+
+        .viewer-placeholder {
+            text-align: center;
+            padding: 25px;
+            color: var(--muted);
+        }
+
+        .viewer-placeholder .icon {
+            font-size: 45px;
+            margin-bottom: 12px;
+        }
+
+        .session-info {
+            margin-top: 15px;
+            padding: 14px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .active-text { color: var(--green); }
+        .warning-text { color: var(--yellow); }
+
+        @media(max-width: 850px) {
+            .main-layout { grid-template-columns: 1fr; }
+
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .device-list {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            }
+
+            .workspace { padding: 15px; }
+
+            .viewer {
+                min-height: 300px;
+                height: 55vh;
+            }
         }
     </style>
-    <!-- Load Socket.IO Client Library Provided by the Cloud Server -->
-    <script src="/socket.io/socket.io.js"></script>
 </head>
+
 <body>
 
-    <div id="header">
-        <h1>💻 Remote Control Session Monitor</h1>
-        <div id="status">Connecting to cloud relay platform...</div>
-    </div>
+    <!-- TEACHER LOGIN -->
+    <section id="login-screen">
+        <div class="login-card">
+            <div class="brand">FUNCTION REMOTE</div>
 
-    <div id="viewer-container">
-        <!-- The live screen stream frame renders directly here -->
-        <img id="remote-screen" src="" alt="Waiting for target desktop stream transmission..." />
-    </div>
+            <div class="subtitle">
+                Remote Support Management Platform<br>
+                Teacher Dashboard V0.03
+            </div>
 
-    <script>
-        // 1. Establish connection to the cloud relay server as an administrator viewer
-        const socket = io({
-            query: { role: 'admin' }
-        });
+            <form id="login-form">
+                <label for="admin-token">Administrator Access Token</label>
 
-        const remoteScreen = document.getElementById('remote-screen');
-        const statusElement = document.getElementById('status');
-        const container = document.getElementById('viewer-container');
+                <input
+                    type="password"
+                    id="admin-token"
+                    placeholder="Enter your admin token"
+                    autocomplete="current-password"
+                    required
+                >
 
-        socket.on('connect', () => {
-            statusElement.innerText = "🟢 Connected to Cloud Relay. Awaiting host desktop video stream...";
-            statusElement.style.color = "#a6e3a1";
-        });
+                <button
+                    class="btn btn-primary btn-block"
+                    id="login-button"
+                    type="submit"
+                >
+                    Connect to Cloud Server
+                </button>
+            </form>
 
-        socket.on('disconnect', () => {
-            statusElement.innerText = "🔴 Lost link with cloud relay server dashboard.";
-            statusElement.style.color = "#f38ba8";
-        });
+            <p
+                id="login-error"
+                style="color:var(--red);font-size:12px;margin-top:15px;"
+            ></p>
+        </div>
+    </section>
 
-        // 2. Receive screen buffer strings and render them frame-by-frame
-        socket.on('screen-data', (base64String) => {
-            remoteScreen.src = "data:image/jpeg;base64," + base64String;
-            statusElement.innerText = "🟢 Session active. Synchronizing device outputs...";
-        });
+    <!-- MAIN DASHBOARD -->
+    <section id="dashboard">
 
-        // 3. Track mouse down coordinates on the stream canvas and emit back down to host
-        container.addEventListener('click', (event) => {
-            // Calculate screen scaling bounding offsets 
-            const rect = remoteScreen.getBoundingClientRect();
-            
-            // Normalize click mapping coordinates between client display layout limits
-            const relativeX = event.clientX - rect.left;
-            const relativeY = event.clientY - rect.top;
+        <header class="topbar">
+            <div class="topbar-brand">FUNCTION REMOTE</div>
 
-            // Map click bounds to percentages relative to original screenshot sizing structures
-            const clickData = {
-                x: Math.round((relativeX / rect.width) * remoteScreen.naturalWidth),
-                y: Math.round((relativeY / rect.height) * remoteScreen.naturalHeight)
-            };
+            <div class="connection">
+                <span class="dot" id="connection-dot"></span>
+                <span id="connection-text">Connecting...</span>
 
-            // Avoid transmitting broken calculations if frame drops occur
-            if (!isNaN(clickData.x) && !isNaN(clickData.y)) {
-                socket.emit('remote-click', clickData);
+                <button
+                    class="btn btn-secondary"
+                    id="logout-button"
+                >
+                    Logout
+                </button>
+            </div>
+        </header>
+
+        <div class="main-layout">
+
+            <!-- STUDENT SIDEBAR -->
+            <aside class="sidebar">
+                <div class="sidebar-heading">
+                    <h3>Student Devices</h3>
+                    <span class="count" id="device-count">0</span>
+                </div>
+
+                <div class="device-list" id="device-list">
+                    <div class="empty-list">
+                        Waiting for student devices to connect...
+                    </div>
+                </div>
+            </aside>
+
+            <!-- WORKSPACE -->
+            <main class="workspace">
+
+                <div class="workspace-header">
+                    <div>
+                        <h2 id="selected-name">No Device Selected</h2>
+                        <p id="selected-description">
+                            Select an online student device to begin.
+                        </p>
+                    </div>
+
+                    <div class="controls">
+                        <button
+                            class="btn btn-primary"
+                            id="watch-button"
+                            disabled
+                        >
+                            Start Viewing
+                        </button>
+
+                        <button
+                            class="btn btn-success"
+                            id="control-button"
+                            disabled
+                        >
+                            Enable Control
+                        </button>
+
+                        <button
+                            class="btn btn-danger"
+                            id="stop-button"
+                            disabled
+                        >
+                            Stop Session
+                        </button>
+                    </div>
+                </div>
+
+                <div class="viewer" id="viewer">
+
+                    <div
+                        class="viewer-placeholder"
+                        id="viewer-placeholder"
+                    >
+                        <div class="icon">🖥️</div>
+                        <strong>Remote Screen Viewer</strong>
+                        <p>
+                            Select a connected student and start viewing.
+                        </p>
+                    </div>
+
+                    <img
+                        id="remote-screen"
+                        tabindex="0"
+                        alt="Student desktop screen"
+                        draggable="false"
+                    >
+                </div>
+
+                <div class="session-info">
+                    <span id="session-status">No active session</span>
+
+                    <span id="resolution">Resolution: --</span>
+
+                    <span id="control-status">
+                        Remote control: Disabled
+                    </span>
+                </div>
+
+            </main>
+        </div>
+    </section>
+
+<script>
+
+// ==========================================
+// 1. ELEMENT REFERENCES
+// ==========================================
+
+const loginScreen = document.getElementById('login-screen');
+const dashboard = document.getElementById('dashboard');
+
+const loginForm = document.getElementById('login-form');
+const loginError = document.getElementById('login-error');
+const loginButton = document.getElementById('login-button');
+
+const deviceList = document.getElementById('device-list');
+const deviceCount = document.getElementById('device-count');
+
+const selectedName = document.getElementById('selected-name');
+const selectedDescription = document.getElementById('selected-description');
+
+const watchButton = document.getElementById('watch-button');
+const controlButton = document.getElementById('control-button');
+const stopButton = document.getElementById('stop-button');
+
+const remoteScreen = document.getElementById('remote-screen');
+const viewerPlaceholder = document.getElementById('viewer-placeholder');
+
+const sessionStatus = document.getElementById('session-status');
+const resolution = document.getElementById('resolution');
+const controlStatus = document.getElementById('control-status');
+
+const connectionDot = document.getElementById('connection-dot');
+const connectionText = document.getElementById('connection-text');
+
+const logoutButton = document.getElementById('logout-button');
+
+
+// ==========================================
+// 2. APPLICATION STATE
+// ==========================================
+
+let socket = null;
+let devices = [];
+let selectedDevice = null;
+let watching = false;
+let controlEnabled = false;
+let currentResolution = null;
+
+// Holds the URL for the currently displayed binary frame.
+// It is revoked before another frame replaces it.
+let previousFrameUrl = null;
+
+
+// ==========================================
+// 3. FRAME CLEANUP
+// ==========================================
+
+function clearScreenFrame() {
+
+    remoteScreen.style.display = 'none';
+    remoteScreen.removeAttribute('src');
+
+    if (previousFrameUrl) {
+        URL.revokeObjectURL(previousFrameUrl);
+        previousFrameUrl = null;
+    }
+
+    viewerPlaceholder.style.display = 'block';
+}
+
+
+// ==========================================
+// 4. DISPLAY SCREEN FRAME
+// ==========================================
+
+function displayScreenFrame(frame) {
+
+    if (typeof frame === 'string') {
+
+        // Base64 JPEG frame.
+        // Revoke any previously created binary frame URL.
+        if (previousFrameUrl) {
+            URL.revokeObjectURL(previousFrameUrl);
+            previousFrameUrl = null;
+        }
+
+        remoteScreen.src = 'data:image/jpeg;base64,' + frame;
+
+    } else {
+
+        let frameData = frame;
+
+        // Handle a serialized Node.js Buffer.
+        if (
+            frameData &&
+            frameData.type === 'Buffer' &&
+            Array.isArray(frameData.data)
+        ) {
+            frameData = new Uint8Array(frameData.data);
+        }
+
+        // Handle binary JPEG data.
+        if (
+            frameData instanceof ArrayBuffer ||
+            ArrayBuffer.isView(frameData)
+        ) {
+
+            const frameBlob = new Blob(
+                [frameData],
+                { type: 'image/jpeg' }
+            );
+
+            if (previousFrameUrl) {
+                URL.revokeObjectURL(previousFrameUrl);
             }
-        });
 
-        // 4. Capture keyboard inputs from viewer browser tab window frame
-        window.addEventListener('keydown', (event) => {
-            // Prevent standard desktop shortcut overrides during session interactions
-            if (event.key === 'Tab' || event.key === 'Backspace') {
-                event.preventDefault();
+            previousFrameUrl = URL.createObjectURL(frameBlob);
+            remoteScreen.src = previousFrameUrl;
+
+        } else if (frameData instanceof Blob) {
+
+            if (previousFrameUrl) {
+                URL.revokeObjectURL(previousFrameUrl);
             }
 
-            const keyData = {
-                key: event.key.toLowerCase(),
-                modifier: null
-            };
+            previousFrameUrl = URL.createObjectURL(frameData);
+            remoteScreen.src = previousFrameUrl;
 
-            // Check if standard helper modification commands are actively used
-            if (event.ctrlKey) keyData.modifier = 'control';
-            if (event.shiftKey) keyData.modifier = 'shift';
-            if (event.altKey) keyData.modifier = 'alt';
+        } else {
 
-            // Clean up name variations across alternative browsers
-            if (keyData.key === 'control') return;
-            if (keyData.key === 'shift') return;
-            if (keyData.key === 'alt') return;
-            if (keyData.key === 'enter') keyData.key = 'enter';
-            if (keyData.key === 'backspace') keyData.key = 'backspace';
+            console.warn('Unsupported screen frame format:', frameData);
+            return;
+        }
+    }
 
-            socket.emit('remote-type', keyData);
+    remoteScreen.style.display = 'block';
+    viewerPlaceholder.style.display = 'none';
+}
+
+
+// ==========================================
+// 5. LOGIN
+// ==========================================
+
+loginForm.addEventListener('submit', event => {
+
+    event.preventDefault();
+
+    const token = document.getElementById('admin-token').value.trim();
+
+    if (!token) return;
+
+    loginButton.disabled = true;
+    loginButton.textContent = 'Connecting...';
+    loginError.textContent = '';
+
+    if (socket) {
+        socket.disconnect();
+        socket = null;
+    }
+
+    socket = io({
+        autoConnect: false,
+
+        auth: {
+            role: 'admin',
+            token
+        },
+
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 3000
+    });
+
+
+    socket.on('connect', () => {
+
+        loginScreen.style.display = 'none';
+        dashboard.style.display = 'block';
+
+        connectionDot.className = 'dot online';
+        connectionText.textContent = 'Cloud Connected';
+
+        loginButton.disabled = false;
+        loginButton.textContent = 'Connect to Cloud Server';
+
+        console.log('Teacher dashboard connected.');
+
+    });
+
+
+    socket.on('connect_error', error => {
+
+        console.error('Connection error:', error.message);
+
+        if (!socket.connected) {
+
+            loginError.textContent =
+                'Authentication failed or server unavailable. Check your token and connection.';
+
+            loginButton.disabled = false;
+            loginButton.textContent = 'Connect to Cloud Server';
+
+            socket.disconnect();
+            socket = null;
+        }
+
+    });
+
+
+    socket.on('disconnect', () => {
+
+        connectionDot.className = 'dot offline';
+        connectionText.textContent = 'Cloud Disconnected';
+
+        resetSession();
+
+    });
+
+
+    // STUDENT DEVICE LIST
+    socket.on('device-list', incomingDevices => {
+
+        devices = Array.isArray(incomingDevices)
+            ? incomingDevices
+            : [];
+
+        renderDevices();
+
+    });
+
+
+    // WATCH SESSION STARTED
+    socket.on('watch-started', data => {
+
+        if (!data) return;
+
+        watching = true;
+        currentResolution = data.resolution || null;
+
+        if (data.deviceId) {
+            selectedDevice = data.deviceId;
+        }
+
+        if (data.name) {
+            selectedName.textContent = data.name;
+        }
+
+        selectedDescription.textContent =
+            'Device ID: ' + (data.deviceId || selectedDevice);
+
+        sessionStatus.textContent = 'Waiting for screen frames...';
+        sessionStatus.className = 'warning-text';
+
+        resolution.textContent = currentResolution
+            ? `Resolution: ${currentResolution.width} × ${currentResolution.height}`
+            : 'Resolution: Unknown';
+
+        watchButton.disabled = true;
+        stopButton.disabled = false;
+        controlButton.disabled = false;
+
+        controlButton.textContent = 'Enable Control';
+
+    });
+
+
+    // SCREEN DATA
+    socket.on('screen-data', data => {
+
+        if (
+            !watching ||
+            !data ||
+            data.deviceId !== selectedDevice ||
+            data.frame == null
+        ) {
+            return;
+        }
+
+        displayScreenFrame(data.frame);
+
+        sessionStatus.textContent = 'Live screen streaming';
+        sessionStatus.className = 'active-text';
+
+    });
+
+
+    // DEVICE STREAM ENDED
+    socket.on('device-stream-ended', data => {
+
+        if (!data || data.deviceId !== selectedDevice) return;
+
+        clearScreenFrame();
+
+        sessionStatus.textContent = 'Student device disconnected';
+        sessionStatus.className = 'warning-text';
+
+        resetControl();
+
+    });
+
+
+    // REMOTE CONTROL STATUS
+    socket.on('control-status', data => {
+
+        if (!data || data.deviceId !== selectedDevice) return;
+
+        controlEnabled = data.enabled === true;
+
+        updateControlButton();
+
+    });
+
+
+    // SESSION ERROR
+    socket.on('session-error', error => {
+
+        const message = typeof error === 'string'
+            ? error
+            : error?.message || 'Session error';
+
+        alert(message);
+
+    });
+
+
+    socket.connect();
+
+});
+
+
+// ==========================================
+// 6. DEVICE LIST RENDERING
+// ==========================================
+
+function renderDevices() {
+
+    deviceList.innerHTML = '';
+
+    deviceCount.textContent = devices.length;
+
+    if (devices.length === 0) {
+
+        deviceList.innerHTML = `
+            <div class="empty-list">
+                No registered student devices yet.
+            </div>
+        `;
+
+        return;
+    }
+
+    devices.forEach(device => {
+
+        const button = document.createElement('button');
+
+        button.className = 'device';
+
+        if (selectedDevice === device.id) {
+            button.classList.add('selected');
+        }
+
+        const top = document.createElement('div');
+        top.className = 'device-top';
+
+        const icon = document.createElement('span');
+        icon.className = 'device-icon';
+        icon.textContent = '💻';
+
+        const name = document.createElement('span');
+        name.className = 'device-name';
+        name.textContent = device.name || 'Student Device';
+
+        top.append(icon, name);
+
+        const status = document.createElement('div');
+        status.className = 'device-status';
+
+        const dot = document.createElement('span');
+        dot.className = device.online
+            ? 'dot online'
+            : 'dot offline';
+
+        const statusText = document.createElement('span');
+        statusText.textContent = device.online
+            ? 'Online'
+            : 'Offline';
+
+        status.append(dot, statusText);
+
+        button.append(top, status);
+
+        button.addEventListener('click', () => {
+            selectDevice(device.id);
         });
-    </script>
+
+        deviceList.appendChild(button);
+
+    });
+
+}
+
+
+// ==========================================
+// 7. SELECT DEVICE
+// ==========================================
+
+function selectDevice(deviceId) {
+
+    const device = devices.find(item => item.id === deviceId);
+
+    if (!device) return;
+
+    if (watching && selectedDevice !== deviceId) {
+
+        if (socket?.connected) {
+            socket.emit('stop-watching');
+        }
+
+        resetSession();
+
+    }
+
+    selectedDevice = deviceId;
+
+    selectedName.textContent = device.name || 'Student Device';
+
+    selectedDescription.textContent =
+        'Device ID: ' + device.id;
+
+    currentResolution = device.resolution || null;
+
+    resolution.textContent = currentResolution
+        ? `Resolution: ${currentResolution.width} × ${currentResolution.height}`
+        : 'Resolution: Unknown';
+
+    watchButton.disabled = !device.online;
+
+    controlButton.disabled = true;
+    stopButton.disabled = true;
+
+    sessionStatus.textContent = device.online
+        ? 'Device selected. Ready to connect.'
+        : 'This device is offline.';
+
+    sessionStatus.className = '';
+
+    clearScreenFrame();
+
+    controlEnabled = false;
+    updateControlButton();
+
+    renderDevices();
+
+}
+
+
+// ==========================================
+// 8. START VIEWING
+// ==========================================
+
+watchButton.addEventListener('click', () => {
+
+    if (!socket?.connected || !selectedDevice) return;
+
+    const device = devices.find(item => item.id === selectedDevice);
+
+    if (!device || !device.online) {
+        alert('Selected device is offline.');
+        return;
+    }
+
+    watchButton.disabled = true;
+
+    sessionStatus.textContent = 'Starting session...';
+    sessionStatus.className = 'warning-text';
+
+    socket.emit('watch-device', selectedDevice);
+
+});
+
+
+// ==========================================
+// 9. REMOTE CONTROL
+// ==========================================
+
+controlButton.addEventListener('click', () => {
+
+    if (!socket?.connected || !watching || !selectedDevice) return;
+
+    if (!controlEnabled) {
+
+        const confirmed = confirm(
+            'Enable remote mouse and keyboard control for this student?'
+        );
+
+        if (!confirmed) return;
+
+        socket.emit('enable-control', selectedDevice);
+
+    } else {
+
+        socket.emit('disable-control', selectedDevice);
+
+    }
+
+});
+
+
+function updateControlButton() {
+
+    if (controlEnabled) {
+
+        controlButton.textContent = 'Disable Control';
+        controlButton.className = 'btn btn-danger';
+
+        controlStatus.textContent = 'Remote control: Enabled';
+        controlStatus.className = 'active-text';
+
+    } else {
+
+        controlButton.textContent = 'Enable Control';
+        controlButton.className = 'btn btn-success';
+
+        controlStatus.textContent = 'Remote control: Disabled';
+        controlStatus.className = '';
+
+    }
+
+}
+
+
+function resetControl() {
+
+    controlEnabled = false;
+    updateControlButton();
+
+}
+
+
+// ==========================================
+// 10. STOP SESSION
+// ==========================================
+
+stopButton.addEventListener('click', stopSession);
+
+
+function stopSession() {
+
+    if (socket?.connected && watching) {
+        socket.emit('stop-watching');
+    }
+
+    resetSession();
+
+}
+
+
+function resetSession() {
+
+    watching = false;
+    controlEnabled = false;
+
+    clearScreenFrame();
+
+    watchButton.disabled = !selectedDevice ||
+        !devices.find(device =>
+            device.id === selectedDevice && device.online
+        );
+
+    controlButton.disabled = true;
+    stopButton.disabled = true;
+
+    sessionStatus.textContent = 'No active session';
+    sessionStatus.className = '';
+
+    controlStatus.textContent = 'Remote control: Disabled';
+    controlStatus.className = '';
+
+    updateControlButton();
+
+}
+
+
+// ==========================================
+// 11. MOUSE COORDINATE MAPPING
+// ==========================================
+
+remoteScreen.addEventListener('click', event => {
+
+    if (!controlEnabled || !watching || !currentResolution) return;
+
+    if (!remoteScreen.naturalWidth || !remoteScreen.naturalHeight) {
+        return;
+    }
+
+    const rect = remoteScreen.getBoundingClientRect();
+
+    const scaleX = remoteScreen.naturalWidth / rect.width;
+    const scaleY = remoteScreen.naturalHeight / rect.height;
+
+    const x = Math.round((event.clientX - rect.left) * scaleX);
+    const y = Math.round((event.clientY - rect.top) * scaleY);
+
+    if (
+        x < 0 ||
+        y < 0 ||
+        x >= currentResolution.width ||
+        y >= currentResolution.height
+    ) {
+        return;
+    }
+
+    socket.emit('remote-click', { x, y });
+
+});
+
+
+// ==========================================
+// 12. KEYBOARD CONTROL
+// ==========================================
+
+const keyMap = {
+    'ArrowUp': 'up',
+    'ArrowDown': 'down',
+    'ArrowLeft': 'left',
+    'ArrowRight': 'right',
+    ' ': 'space',
+    'Escape': 'escape',
+    'Enter': 'enter',
+    'Backspace': 'backspace',
+    'Delete': 'delete',
+    'Tab': 'tab',
+    'Home': 'home',
+    'End': 'end',
+    'PageUp': 'pageup',
+    'PageDown': 'pagedown',
+    'Insert': 'insert',
+    ',': 'comma',
+    '.': 'period',
+    '-': 'minus',
+    '=': 'equal',
+    '[': 'bracketleft',
+    ']': 'bracketright',
+    '/': 'slash',
+    ';': 'semicolon',
+    "'": 'apostrophe',
+    '\\': 'backslash'
+};
+
+
+window.addEventListener('keydown', event => {
+
+    if (!controlEnabled || !watching) return;
+
+    // Only capture keyboard input while the screen is focused.
+    if (document.activeElement !== remoteScreen) return;
+
+    // Do not intercept browser shortcuts.
+    if (
+        event.ctrlKey &&
+        ['w', 'r', 't', 'n', 'l'].includes(event.key.toLowerCase())
+    ) {
+        return;
+    }
+
+    if (event.metaKey) return;
+
+    event.preventDefault();
+
+    const key = keyMap[event.key] || event.key.toLowerCase();
+
+    let modifier = null;
+
+    if (event.ctrlKey) modifier = 'control';
+    else if (event.shiftKey) modifier = 'shift';
+    else if (event.altKey) modifier = 'alt';
+
+    if (!socket?.connected) return;
+
+    socket.emit('remote-type', {
+        key,
+        modifier
+    });
+
+});
+
+
+remoteScreen.addEventListener('click', () => {
+    remoteScreen.focus();
+});
+
+
+// ==========================================
+// 13. LOGOUT
+// ==========================================
+
+logoutButton.addEventListener('click', () => {
+
+    if (watching && socket?.connected) {
+        socket.emit('stop-watching');
+    }
+
+    if (socket) {
+        socket.disconnect();
+        socket = null;
+    }
+
+    devices = [];
+    selectedDevice = null;
+    currentResolution = null;
+
+    resetSession();
+
+    renderDevices();
+
+    dashboard.style.display = 'none';
+    loginScreen.style.display = 'flex';
+
+    document.getElementById('admin-token').value = '';
+
+    loginError.textContent = '';
+
+    loginButton.disabled = false;
+    loginButton.textContent = 'Connect to Cloud Server';
+
+    connectionDot.className = 'dot';
+    connectionText.textContent = 'Connecting...';
+
+});
+
+</script>
+
 </body>
 </html>

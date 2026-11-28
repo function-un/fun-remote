@@ -4,3 +4,5 @@ local-agent/node_modules/
 cloud-server/public/frame.jpg
 local-agent/frame.jpg
 .env
+
+.env.*

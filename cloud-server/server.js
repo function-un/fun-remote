@@ -1,4 +1,4 @@
-
+```javascript
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -43,8 +43,6 @@ function loadDevices() {
                 fs.readFileSync(DATA_FILE, 'utf8')
             );
 
-            // All previously connected devices start offline
-            // when the server process restarts.
             for (const device of Object.values(data)) {
                 device.online = false;
                 delete device.socketId;
@@ -76,11 +74,9 @@ function saveDevices() {
 // 3. ACTIVE SESSION REGISTRY
 // ==========================================
 
-// deviceId -> Set of admin socket IDs
 const activeViews = new Map();
-
-// deviceId -> One authorized admin socket ID
 const activeControls = new Map();
+const activeKeepAwake = new Map();
 
 // ==========================================
 // 4. DEVICE LIST
@@ -167,18 +163,44 @@ function stopWatching(socket) {
     if (viewers) {
         viewers.delete(socket.id);
 
+        const device = devices[deviceId];
+
+        if (device?.online) {
+            io.to(`device:${deviceId}`).emit('screen-on');
+        }
+
+        const awakeAdmins = activeKeepAwake.get(deviceId);
+
+        if (awakeAdmins) {
+            awakeAdmins.delete(socket.id);
+
+            if (awakeAdmins.size === 0) {
+                activeKeepAwake.delete(deviceId);
+
+                if (device?.online) {
+                    io.to(`device:${deviceId}`).emit('set-keep-awake', {
+                        enabled: false
+                    });
+                }
+            }
+        }
+
         if (viewers.size === 0) {
             activeViews.delete(deviceId);
 
-            const device = devices[deviceId];
-
             if (device?.online) {
+                io.to(`device:${deviceId}`).emit('set-keep-awake', {
+                    enabled: false
+                });
+
+                io.to(`device:${deviceId}`).emit('screen-on');
                 io.to(`device:${deviceId}`).emit('stream-stop');
             }
+
+            activeKeepAwake.delete(deviceId);
         }
     }
 
-    // Release remote control if this admin owned it.
     if (activeControls.get(deviceId) === socket.id) {
         activeControls.delete(deviceId);
 
@@ -216,7 +238,6 @@ io.on('connection', socket => {
             deviceName
         } = socket.handshake.auth;
 
-        // Validate device identity.
         if (
             typeof deviceId !== 'string' ||
             !/^[a-f0-9-]{16,64}$/i.test(deviceId) ||
@@ -228,7 +249,6 @@ io.on('connection', socket => {
             return;
         }
 
-        // Prevent simultaneous connections using the same ID.
         const existing = devices[deviceId];
 
         if (
@@ -248,7 +268,6 @@ io.on('connection', socket => {
 
         socket.join(`device:${deviceId}`);
 
-        // Register or update device.
         devices[deviceId] = {
             id: deviceId,
             name: deviceName.trim(),
@@ -265,15 +284,14 @@ io.on('connection', socket => {
             `Student online: ${deviceName} (${deviceId})`
         );
 
-        // If a teacher was already watching, restart streaming.
-        if (activeViews.has(deviceId) && activeViews.get(deviceId).size > 0) {
+        if (
+            activeViews.has(deviceId) &&
+            activeViews.get(deviceId).size > 0
+        ) {
             socket.emit('stream-start');
         }
 
-        // ==================================
-        // 10. SCREEN INFORMATION
-        // ==================================
-
+        // SCREEN INFORMATION
         socket.on('device-info', info => {
             if (!info || typeof info !== 'object') return;
 
@@ -305,10 +323,7 @@ io.on('connection', socket => {
             broadcastDevices();
         });
 
-        // ==================================
-        // 11. SCREEN FRAME TRANSMISSION
-        // ==================================
-
+        // SCREEN FRAME TRANSMISSION
         socket.on('screen-data-stream', frame => {
 
             if (!Buffer.isBuffer(frame)) return;
@@ -317,7 +332,6 @@ io.on('connection', socket => {
                 return;
             }
 
-            // Only transmit to teachers watching this device.
             const viewers = activeViews.get(deviceId);
 
             if (!viewers || viewers.size === 0) return;
@@ -332,16 +346,11 @@ io.on('connection', socket => {
             }
         });
 
-        // ==================================
-        // 12. STUDENT DISCONNECTION
-        // ==================================
-
+        // STUDENT DISCONNECTION
         socket.on('disconnect', () => {
 
             const device = devices[deviceId];
 
-            // Prevent an old connection from marking a
-            // newer connection offline.
             if (!device || device.socketId !== socket.id) {
                 return;
             }
@@ -353,11 +362,9 @@ io.on('connection', socket => {
 
             saveDevices();
 
-            // Release any active remote-control session.
             activeControls.delete(deviceId);
+            activeKeepAwake.delete(deviceId);
 
-            // Keep viewer registrations so they can resume
-            // automatically when the device reconnects.
             io.to('admins-room').emit('device-stream-ended', {
                 deviceId
             });
@@ -373,20 +380,16 @@ io.on('connection', socket => {
     }
 
     // ======================================
-    // 13. TEACHER / ADMIN DASHBOARD
+    // 10. TEACHER / ADMIN DASHBOARD
     // ======================================
 
     socket.join('admins-room');
 
     socket.data.watchingDevice = null;
 
-    // Send current device list immediately.
     socket.emit('device-list', getDeviceList());
 
-    // ======================================
-    // 14. SELECT STUDENT DEVICE
-    // ======================================
-
+    // SELECT STUDENT DEVICE
     socket.on('watch-device', deviceId => {
 
         if (typeof deviceId !== 'string') return;
@@ -401,7 +404,6 @@ io.on('connection', socket => {
             return;
         }
 
-        // Stop previous viewing session.
         stopWatching(socket);
 
         let viewers = activeViews.get(deviceId);
@@ -423,8 +425,6 @@ io.on('connection', socket => {
             resolution: device.resolution
         });
 
-        // Start capture only when the first teacher
-        // begins watching this device.
         if (isFirstViewer) {
             io.to(`device:${deviceId}`).emit('stream-start');
         }
@@ -434,18 +434,79 @@ io.on('connection', socket => {
         );
     });
 
-    // ======================================
-    // 15. STOP VIEWING
-    // ======================================
-
+    // STOP VIEWING
     socket.on('stop-watching', () => {
         stopWatching(socket);
     });
 
-    // ======================================
-    // 16. ENABLE REMOTE CONTROL
-    // ======================================
+    // BLANK STUDENT SCREEN
+    socket.on('blank-screen', () => {
 
+        const deviceId = socket.data.watchingDevice;
+        if (!deviceId) return;
+
+        const device = devices[deviceId];
+        const viewers = activeViews.get(deviceId);
+
+        if (!device || !device.online) return;
+        if (!viewers || !viewers.has(socket.id)) return;
+
+        io.to(`device:${deviceId}`).emit('blank-screen');
+    });
+
+    // RESTORE STUDENT SCREEN
+    socket.on('screen-on', () => {
+
+        const deviceId = socket.data.watchingDevice;
+        if (!deviceId) return;
+
+        const device = devices[deviceId];
+        const viewers = activeViews.get(deviceId);
+
+        if (!device || !device.online) return;
+        if (!viewers || !viewers.has(socket.id)) return;
+
+        io.to(`device:${deviceId}`).emit('screen-on');
+    });
+
+    // KEEP STUDENT SCREEN AWAKE
+    socket.on('set-keep-awake', data => {
+
+        const deviceId = socket.data.watchingDevice;
+        if (!deviceId) return;
+        if (!data || typeof data.enabled !== 'boolean') return;
+
+        const device = devices[deviceId];
+        const viewers = activeViews.get(deviceId);
+
+        if (!device || !device.online) return;
+        if (!viewers || !viewers.has(socket.id)) return;
+
+        let awakeAdmins = activeKeepAwake.get(deviceId);
+
+        if (!awakeAdmins) {
+            awakeAdmins = new Set();
+            activeKeepAwake.set(deviceId, awakeAdmins);
+        }
+
+        if (data.enabled) {
+            awakeAdmins.add(socket.id);
+        } else {
+            awakeAdmins.delete(socket.id);
+        }
+
+        const enabled = awakeAdmins.size > 0;
+
+        if (!enabled) {
+            activeKeepAwake.delete(deviceId);
+        }
+
+        io.to(`device:${deviceId}`).emit('set-keep-awake', {
+            enabled
+        });
+    });
+
+    // ENABLE REMOTE CONTROL
     socket.on('enable-control', deviceId => {
 
         if (
@@ -467,7 +528,6 @@ io.on('connection', socket => {
 
         const currentController = activeControls.get(deviceId);
 
-        // Only one teacher can control a device at a time.
         if (
             currentController &&
             currentController !== socket.id
@@ -493,10 +553,7 @@ io.on('connection', socket => {
         );
     });
 
-    // ======================================
-    // 17. DISABLE REMOTE CONTROL
-    // ======================================
-
+    // DISABLE REMOTE CONTROL
     socket.on('disable-control', deviceId => {
 
         if (typeof deviceId !== 'string') return;
@@ -519,10 +576,7 @@ io.on('connection', socket => {
         );
     });
 
-    // ======================================
-    // 18. REMOTE MOUSE CLICK
-    // ======================================
-
+    // REMOTE MOUSE CLICK
     socket.on('remote-click', data => {
 
         const deviceId = socket.data.watchingDevice;
@@ -567,10 +621,7 @@ io.on('connection', socket => {
         );
     });
 
-    // ======================================
-    // 19. REMOTE KEYBOARD INPUT
-    // ======================================
-
+    // REMOTE KEYBOARD INPUT
     socket.on('remote-type', data => {
 
         const deviceId = socket.data.watchingDevice;
@@ -616,10 +667,7 @@ io.on('connection', socket => {
         );
     });
 
-    // ======================================
-    // 20. ADMIN DISCONNECTION
-    // ======================================
-
+    // ADMIN DISCONNECTION
     socket.on('disconnect', () => {
 
         stopWatching(socket);
@@ -631,7 +679,7 @@ io.on('connection', socket => {
 });
 
 // ==========================================
-// 21. START SERVER
+// 11. START SERVER
 // ==========================================
 
 saveDevices();

@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,115 +6,106 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Function Remote Support</title>
     <script src="/socket.io/socket.io.js"></script>
-
     <style>
         :root {
             --bg: #0b1020;
             --panel: #131b2e;
-            --panel2: #19243a;
-            --border: #283650;
-            --text: #e5ecf7;
-            --muted: #91a0b9;
-            --blue: #4788ff;
-            --green: #26c281;
-            --red: #ef5350;
-            --yellow: #f5b942;
+            --panel-light: #1b2942;
+            --border: #263650;
+            --muted: #9aa9c1;
+            --text: #f3f6fc;
+            --blue: #4385ff;
+            --green: #21c786;
+            --red: #f05252;
+            --yellow: #e8b84b;
         }
 
         * { box-sizing: border-box; }
 
         body {
             margin: 0;
+            min-height: 100vh;
             background: var(--bg);
             color: var(--text);
-            font-family: "Segoe UI", Arial, sans-serif;
-            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
         }
 
         button, input { font: inherit; }
         button { cursor: pointer; }
+        button:disabled { opacity: .45; cursor: not-allowed; }
 
-        /* LOGIN */
         #login-screen {
             min-height: 100vh;
             display: flex;
-            justify-content: center;
             align-items: center;
+            justify-content: center;
             padding: 20px;
         }
 
         .login-card {
             width: 100%;
-            max-width: 390px;
+            max-width: 420px;
             padding: 32px;
             background: var(--panel);
             border: 1px solid var(--border);
-            border-radius: 16px;
+            border-radius: 14px;
+            box-shadow: 0 20px 60px #0005;
         }
 
-        .brand {
+        .brand, .topbar-brand {
             color: var(--blue);
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 800;
-            margin-bottom: 8px;
+            letter-spacing: .4px;
         }
 
         .subtitle {
             color: var(--muted);
             font-size: 13px;
-            line-height: 1.6;
-            margin-bottom: 25px;
+            line-height: 1.7;
+            margin: 12px 0 26px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 700;
         }
 
         input {
             width: 100%;
             padding: 13px;
-            background: #0b1221;
-            color: white;
+            color: var(--text);
+            background: #080e1c;
             border: 1px solid var(--border);
             border-radius: 8px;
             outline: none;
+            margin-bottom: 14px;
         }
 
         input:focus { border-color: var(--blue); }
 
-        /* BUTTONS */
         .btn {
-            padding: 11px 16px;
-            border: none;
+            border: 1px solid transparent;
             border-radius: 8px;
-            font-weight: 600;
-            transition: .2s;
+            padding: 11px 14px;
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            transition: .15s ease;
         }
 
-        .btn:disabled {
-            opacity: .4;
-            cursor: not-allowed;
-        }
+        .btn-primary { background: #2867d8; }
+        .btn-success { background: #168b61; }
+        .btn-danger { background: #e34e55; }
+        .btn-secondary { background: #202e46; border-color: #34445f; }
+        .btn-block { width: 100%; }
 
-        .btn-primary { background: var(--blue); color: white; }
-        .btn-success { background: var(--green); color: #071a12; }
-        .btn-danger { background: var(--red); color: white; }
-
-        .btn-secondary {
-            background: var(--panel2);
-            color: var(--text);
-            border: 1px solid var(--border);
-        }
-
-        .btn-block {
-            width: 100%;
-            margin-top: 15px;
-        }
-
-        /* DASHBOARD */
-        #dashboard {
-            display: none;
-            min-height: 100vh;
-        }
+        #dashboard { display: none; min-height: 100vh; }
 
         .topbar {
-            height: 70px;
+            height: 76px;
             padding: 0 24px;
             display: flex;
             align-items: center;
@@ -123,23 +114,18 @@
             border-bottom: 1px solid var(--border);
         }
 
-        .topbar-brand {
-            font-size: 19px;
-            font-weight: 800;
-            color: var(--blue);
-        }
-
         .connection {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
             color: var(--muted);
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .dot {
-            width: 9px;
-            height: 9px;
+            width: 8px;
+            height: 8px;
+            display: inline-block;
             border-radius: 50%;
             background: var(--yellow);
         }
@@ -149,13 +135,12 @@
 
         .main-layout {
             display: grid;
-            grid-template-columns: 300px 1fr;
-            min-height: calc(100vh - 70px);
+            grid-template-columns: 264px minmax(0, 1fr);
+            min-height: calc(100vh - 76px);
         }
 
-        /* SIDEBAR */
         .sidebar {
-            padding: 20px;
+            padding: 22px 12px;
             background: var(--panel);
             border-right: 1px solid var(--border);
         }
@@ -164,58 +149,41 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 18px;
+            margin: 0 4px 16px;
         }
 
-        .sidebar-heading h3 {
-            margin: 0;
-            font-size: 15px;
-        }
+        .sidebar-heading h3 { margin: 0; font-size: 14px; }
 
         .count {
-            background: var(--panel2);
-            color: var(--blue);
-            padding: 5px 9px;
+            min-width: 24px;
+            padding: 5px 8px;
+            text-align: center;
             border-radius: 20px;
-            font-size: 12px;
+            background: var(--panel-light);
+            color: var(--blue);
+            font-size: 11px;
         }
 
-        .device-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
+        .device-list { display: flex; flex-direction: column; gap: 10px; }
 
         .device {
             width: 100%;
+            padding: 15px;
             text-align: left;
-            padding: 14px;
-            border-radius: 10px;
-            background: #0e1728;
-            border: 1px solid var(--border);
             color: var(--text);
+            background: #101a2d;
+            border: 1px solid var(--border);
+            border-radius: 10px;
         }
-
-        .device:hover { border-color: var(--blue); }
 
         .device.selected {
+            background: #1a2c4b;
             border-color: var(--blue);
-            background: #17294a;
         }
 
-        .device-top {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .device-icon { font-size: 22px; }
-
-        .device-name {
-            font-size: 13px;
-            font-weight: 700;
-            overflow-wrap: anywhere;
-        }
+        .device-top { display: flex; align-items: center; gap: 10px; }
+        .device-icon { font-size: 19px; }
+        .device-name { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
 
         .device-status {
             display: flex;
@@ -430,43 +398,38 @@
                     </div>
 
                     <div class="controls">
-                        <button
-                            class="btn btn-primary"
-                            id="watch-button"
-                            disabled
-                        >
+                        <button class="btn btn-primary" id="watch-button" disabled>
                             Start Viewing
                         </button>
 
-                        <button
-                            class="btn btn-success"
-                            id="control-button"
-                            disabled
-                        >
+                        <button class="btn btn-success" id="control-button" disabled>
                             Enable Control
                         </button>
 
-                        <button
-                            class="btn btn-danger"
-                            id="stop-button"
-                            disabled
-                        >
+                        <button class="btn btn-danger" id="stop-button" disabled>
                             Stop Session
+                        </button>
+
+                        <button class="btn btn-secondary" id="blank-screen-button" disabled type="button">
+                            Blank Screen
+                        </button>
+
+                        <button class="btn btn-secondary" id="screen-on-button" disabled type="button">
+                            Screen On
+                        </button>
+
+                        <button class="btn btn-secondary" id="keep-awake-button" disabled type="button">
+                            Keep Awake: Off
                         </button>
                     </div>
                 </div>
 
                 <div class="viewer" id="viewer">
 
-                    <div
-                        class="viewer-placeholder"
-                        id="viewer-placeholder"
-                    >
+                    <div class="viewer-placeholder" id="viewer-placeholder">
                         <div class="icon">🖥️</div>
                         <strong>Remote Screen Viewer</strong>
-                        <p>
-                            Select a connected student and start viewing.
-                        </p>
+                        <p>Select a connected student and start viewing.</p>
                     </div>
 
                     <img
@@ -479,12 +442,8 @@
 
                 <div class="session-info">
                     <span id="session-status">No active session</span>
-
                     <span id="resolution">Resolution: --</span>
-
-                    <span id="control-status">
-                        Remote control: Disabled
-                    </span>
+                    <span id="control-status">Remote control: Disabled</span>
                 </div>
 
             </main>
@@ -513,6 +472,9 @@ const selectedDescription = document.getElementById('selected-description');
 const watchButton = document.getElementById('watch-button');
 const controlButton = document.getElementById('control-button');
 const stopButton = document.getElementById('stop-button');
+const blankScreenButton = document.getElementById('blank-screen-button');
+const screenOnButton = document.getElementById('screen-on-button');
+const keepAwakeButton = document.getElementById('keep-awake-button');
 
 const remoteScreen = document.getElementById('remote-screen');
 const viewerPlaceholder = document.getElementById('viewer-placeholder');
@@ -536,6 +498,8 @@ let devices = [];
 let selectedDevice = null;
 let watching = false;
 let controlEnabled = false;
+let keepAwakeEnabled = false;
+let screenBlanked = false;
 let currentResolution = null;
 
 // Holds the URL for the currently displayed binary frame.
@@ -569,8 +533,6 @@ function displayScreenFrame(frame) {
 
     if (typeof frame === 'string') {
 
-        // Base64 JPEG frame.
-        // Revoke any previously created binary frame URL.
         if (previousFrameUrl) {
             URL.revokeObjectURL(previousFrameUrl);
             previousFrameUrl = null;
@@ -582,7 +544,6 @@ function displayScreenFrame(frame) {
 
         let frameData = frame;
 
-        // Handle a serialized Node.js Buffer.
         if (
             frameData &&
             frameData.type === 'Buffer' &&
@@ -591,7 +552,6 @@ function displayScreenFrame(frame) {
             frameData = new Uint8Array(frameData.data);
         }
 
-        // Handle binary JPEG data.
         if (
             frameData instanceof ArrayBuffer ||
             ArrayBuffer.isView(frameData)
@@ -751,7 +711,14 @@ loginForm.addEventListener('submit', event => {
         watchButton.disabled = true;
         stopButton.disabled = false;
         controlButton.disabled = false;
+        keepAwakeButton.disabled = false;
+        blankScreenButton.disabled = false;
+        screenOnButton.disabled = false;
 
+        screenBlanked = false;
+        keepAwakeEnabled = false;
+
+        updateKeepAwakeButton();
         controlButton.textContent = 'Enable Control';
 
     });
@@ -930,6 +897,14 @@ function selectDevice(deviceId) {
 
     controlButton.disabled = true;
     stopButton.disabled = true;
+    keepAwakeButton.disabled = true;
+    blankScreenButton.disabled = true;
+    screenOnButton.disabled = true;
+
+    screenBlanked = false;
+    keepAwakeEnabled = false;
+
+    updateKeepAwakeButton();
 
     sessionStatus.textContent = device.online
         ? 'Device selected. Ready to connect.'
@@ -1031,7 +1006,64 @@ function resetControl() {
 
 
 // ==========================================
-// 10. STOP SESSION
+// 10. KEEP COMPUTER AWAKE
+// ==========================================
+
+keepAwakeButton.addEventListener('click', () => {
+
+    if (!socket?.connected || !watching || !selectedDevice) return;
+
+    const nextState = !keepAwakeEnabled;
+
+    socket.emit('set-keep-awake', {
+        enabled: nextState
+    });
+
+    keepAwakeEnabled = nextState;
+    updateKeepAwakeButton();
+
+});
+
+
+function updateKeepAwakeButton() {
+
+    keepAwakeButton.textContent = keepAwakeEnabled
+        ? 'Keep Awake: On'
+        : 'Keep Awake: Off';
+
+    keepAwakeButton.className = keepAwakeEnabled
+        ? 'btn btn-success'
+        : 'btn btn-secondary';
+
+}
+
+
+// ==========================================
+// 11. BLANK SCREEN / SCREEN ON
+// ==========================================
+
+blankScreenButton.addEventListener('click', () => {
+
+    if (!socket?.connected || !watching || !selectedDevice) return;
+
+    socket.emit('blank-screen');
+    screenBlanked = true;
+
+});
+
+
+screenOnButton.addEventListener('click', () => {
+
+    if (!socket?.connected || !watching || !selectedDevice) return;
+
+    socket.emit('screen-on');
+    screenBlanked = false;
+
+});
+
+
+// ==========================================
+// 12. STOP SESSION
 // ==========================================
 
 stopButton.addEventListener('click', stopSession);
@@ -1052,6 +1084,15 @@ function resetSession() {
 
     watching = false;
     controlEnabled = false;
+    keepAwakeEnabled = false;
+
+    keepAwakeButton.disabled = true;
+    blankScreenButton.disabled = true;
+    screenOnButton.disabled = true;
+
+    screenBlanked = false;
+
+    updateKeepAwakeButton();
 
     clearScreenFrame();
 
@@ -1075,7 +1116,7 @@ function resetSession() {
 
 
 // ==========================================
-// 11. MOUSE COORDINATE MAPPING
+// 13. MOUSE COORDINATE MAPPING
 // ==========================================
 
 remoteScreen.addEventListener('click', event => {
@@ -1109,7 +1150,7 @@ remoteScreen.addEventListener('click', event => {
 
 
 // ==========================================
-// 12. KEYBOARD CONTROL
+// 14. KEYBOARD CONTROL
 // ==========================================
 
 const keyMap = {
@@ -1145,10 +1186,8 @@ window.addEventListener('keydown', event => {
 
     if (!controlEnabled || !watching) return;
 
-    // Only capture keyboard input while the screen is focused.
     if (document.activeElement !== remoteScreen) return;
 
-    // Do not intercept browser shortcuts.
     if (
         event.ctrlKey &&
         ['w', 'r', 't', 'n', 'l'].includes(event.key.toLowerCase())
@@ -1184,7 +1223,7 @@ remoteScreen.addEventListener('click', () => {
 
 
 // ==========================================
-// 13. LOGOUT
+// 15. LOGOUT
 // ==========================================
 
 logoutButton.addEventListener('click', () => {

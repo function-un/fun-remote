@@ -1,11 +1,44 @@
+
 {
-  "name": "remotesc-local-agent",
+  "name": "function-remote-support-agent",
   "version": "1.0.0",
-  "main": "agent.js",
+  "description": "Function Remote Support Student Agent",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "rebuild": "electron-rebuild -f -w @jitsi/robotjs",
+    "dist": "npm run rebuild && electron-builder --win nsis"
+  },
   "dependencies": {
     "@jitsi/robotjs": "^0.6.14",
     "jpeg-js": "^0.4.4",
     "screenshot-desktop": "^1.4.3",
     "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.functioninc.remotesupport",
+    "productName": "Function Remote Support",
+    "directories": {
+      "output": "dist"
+    },
+    "asarUnpack": [
+      "node_modules/@jitsi/robotjs/**"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+  "oneClick": true,
+  "perMachine": false,
+  "allowElevation": false,
+  "createDesktopShortcut": false,
+  "createStartMenuShortcut": true,
+  "runAfterFinish": true
+}
   }
 }

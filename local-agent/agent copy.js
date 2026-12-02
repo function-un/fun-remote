@@ -11,6 +11,7 @@ const crypto = require('crypto');
 // 1. CONFIGURATION
 // ========================================
 
+
 const CLOUD_SERVER_URL =
     process.env.FRS_SERVER_URL || 'https://viewonce-c1qp.onrender.com';
 

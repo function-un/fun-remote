@@ -3,6 +3,8 @@ cloud-server/node_modules/
 local-agent/node_modules/
 cloud-server/public/frame.jpg
 local-agent/frame.jpg
+local-agent/config.json
+local-agent/dist/
 .env
 
 .env.*

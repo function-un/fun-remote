@@ -24,11 +24,17 @@ if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
 
 const DATA_FILE = path.join(__dirname, 'devices.json');
 
+
 const io = new Server(server, {
     cors: {
         origin: process.env.DASHBOARD_ORIGIN || true
     },
-    maxHttpBufferSize: 2 * 1024 * 1024
+
+    maxHttpBufferSize: 2 * 1024 * 1024,
+
+    // Socket.IO connection stability
+    pingInterval: 25000,
+    pingTimeout: 60000
 });
 
 // ==========================================

@@ -25,6 +25,7 @@ if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
 const DATA_FILE = path.join(__dirname, 'devices.json');
 
 
+
 const io = new Server(server, {
     cors: {
         origin: process.env.DASHBOARD_ORIGIN || true
@@ -158,6 +159,11 @@ app.get('/health', (req, res) => {
 // 7. HELPER: STOP WATCHING
 // ==========================================
 
+
+// ==========================================
+// 7. HELPER: STOP WATCHING
+// ==========================================
+
 function stopWatching(socket) {
     const deviceId = socket.data.watchingDevice;
 
@@ -170,6 +176,7 @@ function stopWatching(socket) {
 
         const device = devices[deviceId];
 
+        // Restore the student's screen when this teacher stops watching.
         if (device?.online) {
             io.to(`device:${deviceId}`).emit('screen-on');
         }
@@ -198,7 +205,6 @@ function stopWatching(socket) {
                     enabled: false
                 });
 
-                io.to(`device:${deviceId}`).emit('screen-on');
                 io.to(`device:${deviceId}`).emit('stream-stop');
             }
 

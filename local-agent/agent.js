@@ -7,6 +7,7 @@ const {
     globalShortcut
 } = require('electron');
 
+const inputGuard = require('./input-guard');
 const io = require('socket.io-client');
 const robot = require('@jitsi/robotjs');
 const jpeg = require('jpeg-js');
@@ -15,11 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+
 // ==========================================
 // 1. CONFIGURATION
 // ==========================================
 
-const CLOUD_SERVER_URL = 'https://viewonce-c1qp.onrender.com';
+const CLOUD_SERVER_URL = '';
 
 // Paste your NEW rotated enrollment token here.
 const ENROLLMENT_TOKEN = '9a6f30cc2dc7341e3f18307d26e608cf15907a5e0ed4a4f2bde6bb7446b4140a';
@@ -134,7 +136,10 @@ function blankScreen() {
         }
 
         displays.forEach(display => {
+            //const bounds = display.bounds;
+
             const bounds = display.bounds;
+            const fullBounds = display.bounds;
 
             const window = new BrowserWindow({
                 x: bounds.x,
@@ -172,6 +177,8 @@ function blankScreen() {
             });
 
             blankScreenWindows.push(window);
+            // Allow teacher-controlled mouse clicks to pass through the overlay.
+            window.setIgnoreMouseEvents(true);
 
 // Keep the privacy overlay visible to the student,
 // but exclude it from screen captures.
@@ -207,117 +214,40 @@ function blankScreen() {
                     blankScreenWindows.filter(item => item !== window);
             });
 
-            const page = `
-                <!DOCTYPE html>
-                <html lang="en">
-                <head>
-                    <meta charset="UTF-8">
 
-                    <meta name="viewport"
-                          content="width=device-width, initial-scale=1.0">
+            window.loadFile(
+    require('path').join(
+        __dirname,
+        'assets',
+        'privacy-screen.html'
+    )
+);
+                      
 
-                    <title>Function Remote Support</title>
 
-                    <style>
-                        * {
-                            box-sizing: border-box;
-                        }
-
-                        html,
-                        body {
-                            margin: 0;
-                            padding: 0;
-                            width: 100%;
-                            height: 100%;
-                            overflow: hidden;
-                            background: #000000;
-                            color: #ffffff;
-                            font-family: Arial, sans-serif;
-                        }
-
-                        body {
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            text-align: center;
-                        }
-
-                        .message {
-                            padding: 30px;
-                            max-width: 600px;
-                        }
-
-                        h1 {
-                            font-size: 28px;
-                            margin-bottom: 15px;
-                        }
-
-                        p {
-                            color: #aaaaaa;
-                            font-size: 16px;
-                            line-height: 1.6;
-                        }
-
-                        .hint {
-                            margin-top: 30px;
-                            color: #ffffff;
-                            font-size: 14px;
-                        }
-
-                        .key {
-                            display: inline-block;
-                            padding: 8px 18px;
-                            margin-top: 10px;
-                            border: 1px solid #555555;
-                            border-radius: 6px;
-                            color: #ffffff;
-                            font-weight: bold;
-                            letter-spacing: 1px;
-                        }
-                    </style>
-                </head>
-
-                <body>
-                    <div class="message">
-                        <h1>Screen Temporarily Paused</h1>
-
-                        <p>
-                            Your screen is temporarily covered
-                            during a remote support session.
-                        </p>
-
-                        <p class="hint">
-                            Press ESC to restore your screen.
-                        </p>
-
-                        <div class="key">ESC</div>
-                    </div>
-                </body>
-                </html>
-            `;
-
-            window.loadURL(
-                'data:text/html;charset=utf-8,' +
-                encodeURIComponent(page)
-            );
+           
 
             window.once('ready-to-show', () => {
-                if (window.isDestroyed() || !isScreenBlanked) {
-                    return;
-                }
+    if (window.isDestroyed() || !isScreenBlanked) {
+        return;
+    }
 
-                window.show();
+    // Position the overlay over the entire monitor.
+    window.setBounds(fullBounds);
 
-                // Match this overlay to its own monitor.
-                window.setBounds(bounds);
+    // Show without activating fullscreen first.
+    window.show();
 
-                // Reinforce kiosk and topmost state.
-                window.setKiosk(true);
-                window.setFullScreen(true);
-                window.setAlwaysOnTop(true, 'screen-saver');
+    // Apply kiosk mode and reinforce full monitor coverage.
+    window.setKiosk(true);
+    window.setFullScreen(true);
 
-                window.focus();
-            });
+    window.setBounds(fullBounds);
+
+    window.setAlwaysOnTop(true, 'screen-saver');
+
+    window.focus();
+});
         });
 
         console.log(
@@ -334,14 +264,20 @@ function blankScreen() {
 
 // ==========================================
 // 6. RESTORE SCREEN
+
 // ==========================================
 
 function restoreScreen() {
+    // Always release physical input first.
+    inputGuard.setEnabled(false);
+
     isScreenBlanked = false;
 
     const windows = [...blankScreenWindows];
 
     blankScreenWindows = [];
+
+    // Keep the rest of your existing function unchanged.
 
     windows.forEach(window => {
         if (!window.isDestroyed()) {
@@ -356,6 +292,14 @@ function restoreScreen() {
 
     console.log('Student desktop restored.');
 }
+
+// Start the native helper without activating input blocking.
+inputGuard.start(() => {
+    console.log('[Input Guard] ESC pressed. Restoring screen.');
+    restoreScreen();
+}).catch(error => {
+    console.error('[Input Guard] Startup failed:', error.message);
+});
 
 // ==========================================
 // 7. KEEP AWAKE
@@ -601,10 +545,14 @@ function connectToCloud() {
     });
 
     // ADMIN: BLANK SCREEN
-    socket.on('blank-screen', () => {
-        console.log('Admin requested blank screen.');
-        blankScreen();
-    });
+socket.on('blank-screen', () => {
+    console.log('Admin requested blank screen.');
+
+    blankScreen();
+
+    // Do not activate the native input guard yet.
+    // Remote-input authorization and recovery need validation first.
+});
 
     // ADMIN: SCREEN ON
     socket.on('screen-on', () => {
@@ -671,6 +619,8 @@ function shutdownAgent() {
 
     stopStreaming();
     restoreScreen();
+    inputGuard.setEnabled(false);
+
 
     setKeepAwake(false);
 

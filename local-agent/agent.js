@@ -21,7 +21,7 @@ const crypto = require('crypto');
 // 1. CONFIGURATION
 // ==========================================
 
-const CLOUD_SERVER_URL = '';
+const CLOUD_SERVER_URL = 'https://fun-remote.onrender.com';
 
 // Paste your NEW rotated enrollment token here.
 const ENROLLMENT_TOKEN = '9a6f30cc2dc7341e3f18307d26e608cf15907a5e0ed4a4f2bde6bb7446b4140a';

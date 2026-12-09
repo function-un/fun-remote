@@ -27,16 +27,26 @@ const DATA_FILE = path.join(__dirname, 'devices.json');
 
 
 
-const io = new Server(server, {
-    cors: {
-        origin: process.env.DASHBOARD_ORIGIN || true
-    },
+io.use((socket, next) => {
+    const auth = socket.handshake.auth || {};
 
-    maxHttpBufferSize: 2 * 1024 * 1024,
+    if (
+        auth.role === 'host' &&
+        auth.token === ENROLLMENT_TOKEN
+    ) {
+        socket.data.role = 'host';
+        return next();
+    }
 
-    // Socket.IO connection stability
-    pingInterval: 25000,
-    pingTimeout: 60000
+    if (
+        auth.role === 'admin' &&
+        auth.token === ADMIN_TOKEN
+    ) {
+        socket.data.role = 'admin';
+        return next();
+    }
+
+    return next(new Error('Unauthorized connection.'));
 });
 
 // ==========================================

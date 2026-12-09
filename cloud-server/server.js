@@ -1,3 +1,4 @@
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -13,20 +14,25 @@ const server = http.createServer(app);
 
 const PORT = process.env.PORT || 3000;
 
-//const ADMIN_TOKEN = process.env.FRS_ADMIN_TOKEN;
-//const ENROLLMENT_TOKEN = process.env.FRS_ENROLLMENT_TOKEN;
+const ADMIN_TOKEN = process.env.FRS_ADMIN_TOKEN;
+const ENROLLMENT_TOKEN = process.env.FRS_ENROLLMENT_TOKEN;
 
-//if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
-//    throw new Error(
-//        'Missing FRS_ADMIN_TOKEN or FRS_ENROLLMENT_TOKEN environment variable.'
-//    );
-//}
-
+if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
+    throw new Error(
+        'Missing FRS_ADMIN_TOKEN or FRS_ENROLLMENT_TOKEN environment variable.'
+    );
+}
 
 const DATA_FILE = path.join(__dirname, 'devices.json');
 
+const io = new Server(server, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    }
+});
 
-
+// AUTHENTICATION — KEEP ONLY THIS ONE BLOCK
 io.use((socket, next) => {
     const auth = socket.handshake.auth || {};
 
@@ -48,6 +54,7 @@ io.use((socket, next) => {
 
     return next(new Error('Unauthorized connection.'));
 });
+
 
 // ==========================================
 // 2. DEVICE REGISTRY
@@ -118,29 +125,6 @@ function broadcastDevices() {
 
 // ==========================================
 // 5. AUTHENTICATION
-// ==========================================
-
-io.use((socket, next) => {
-    const auth = socket.handshake.auth || {};
-
-    if (
-        auth.role === 'host' &&
-        auth.token === ENROLLMENT_TOKEN
-    ) {
-        socket.data.role = 'host';
-        return next();
-    }
-
-    if (
-        auth.role === 'admin' &&
-        auth.token === ADMIN_TOKEN
-    ) {
-        socket.data.role = 'admin';
-        return next();
-    }
-
-    return next(new Error('Unauthorized connection.'));
-});
 
 // ==========================================
 // 6. DASHBOARD ROUTES

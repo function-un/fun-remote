@@ -214,99 +214,18 @@ function blankScreen() {
                     blankScreenWindows.filter(item => item !== window);
             });
 
-            const page = `
-                <!DOCTYPE html>
-                <html lang="en">
-                <head>
-                    <meta charset="UTF-8">
 
-                    <meta name="viewport"
-                          content="width=device-width, initial-scale=1.0">
+            window.loadFile(
+    require('path').join(
+        __dirname,
+        'assets',
+        'privacy-screen.html'
+    )
+);
+                      
 
-                    <title>Function Remote Support</title>
 
-                    <style>
-                        * {
-                            box-sizing: border-box;
-                        }
-
-                        html,
-                        body {
-                            margin: 0;
-                            padding: 0;
-                            width: 100%;
-                            height: 100%;
-                            overflow: hidden;
-                            background: #000000;
-                            color: #ffffff;
-                            font-family: Arial, sans-serif;
-                        }
-
-                        body {
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            text-align: center;
-                        }
-
-                        .message {
-                            padding: 30px;
-                            max-width: 600px;
-                        }
-
-                        h1 {
-                            font-size: 28px;
-                            margin-bottom: 15px;
-                        }
-
-                        p {
-                            color: #aaaaaa;
-                            font-size: 16px;
-                            line-height: 1.6;
-                        }
-
-                        .hint {
-                            margin-top: 30px;
-                            color: #ffffff;
-                            font-size: 14px;
-                        }
-
-                        .key {
-                            display: inline-block;
-                            padding: 8px 18px;
-                            margin-top: 10px;
-                            border: 1px solid #555555;
-                            border-radius: 6px;
-                            color: #ffffff;
-                            font-weight: bold;
-                            letter-spacing: 1px;
-                        }
-                    </style>
-                </head>
-
-                <body>
-                    <div class="message">
-                        <h1>Screen Temporarily Paused</h1>
-
-                        <p>
-                            Your screen is temporarily covered
-                            during a remote support session.
-                        </p>
-
-                        <p class="hint">
-                            Press ESC to restore your screen.
-                        </p>
-
-                        <div class="key">ESC</div>
-                    </div>
-                </body>
-                </html>
-            `;
-
-            window.loadURL(
-                'data:text/html;charset=utf-8,' +
-                encodeURIComponent(page)
-            );
+           
 
             window.once('ready-to-show', () => {
     if (window.isDestroyed() || !isScreenBlanked) {

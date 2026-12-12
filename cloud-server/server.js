@@ -1,3 +1,4 @@
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -31,19 +32,36 @@ if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
 
 const DATA_FILE = path.join(__dirname, 'devices.json');
 
-
-
 const io = new Server(server, {
     cors: {
-        origin: process.env.DASHBOARD_ORIGIN || true
-    },
-
-    maxHttpBufferSize: 2 * 1024 * 1024,
-
-    // Socket.IO connection stability
-    pingInterval: 25000,
-    pingTimeout: 60000
+        origin: "*",
+        methods: ["GET", "POST"]
+    }
 });
+
+// AUTHENTICATION — KEEP ONLY THIS ONE BLOCK
+io.use((socket, next) => {
+    const auth = socket.handshake.auth || {};
+
+    if (
+        auth.role === 'host' &&
+        auth.token === ENROLLMENT_TOKEN
+    ) {
+        socket.data.role = 'host';
+        return next();
+    }
+
+    if (
+        auth.role === 'admin' &&
+        auth.token === ADMIN_TOKEN
+    ) {
+        socket.data.role = 'admin';
+        return next();
+    }
+
+    return next(new Error('Unauthorized connection.'));
+});
+
 
 // ==========================================
 // 2. DEVICE REGISTRY
@@ -114,29 +132,6 @@ function broadcastDevices() {
 
 // ==========================================
 // 5. AUTHENTICATION
-// ==========================================
-
-io.use((socket, next) => {
-    const auth = socket.handshake.auth || {};
-
-    if (
-        auth.role === 'host' &&
-        auth.token === ENROLLMENT_TOKEN
-    ) {
-        socket.data.role = 'host';
-        return next();
-    }
-
-    if (
-        auth.role === 'admin' &&
-        auth.token === ADMIN_TOKEN
-    ) {
-        socket.data.role = 'admin';
-        return next();
-    }
-
-    return next(new Error('Unauthorized connection.'));
-});
 
 // ==========================================
 // 6. DASHBOARD ROUTES

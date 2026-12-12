@@ -7,6 +7,7 @@ const {
     globalShortcut
 } = require('electron');
 
+const inputGuard = require('./input-guard');
 const io = require('socket.io-client');
 const robot = require('@jitsi/robotjs');
 const jpeg = require('jpeg-js');
@@ -15,11 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+
 // ==========================================
 // 1. CONFIGURATION
 // ==========================================
 
-const CLOUD_SERVER_URL = 'https://viewonce-c1qp.onrender.com';
+const CLOUD_SERVER_URL = 'https://fun-remote.onrender.com';
 
 // Paste your NEW rotated enrollment token here.
 const ENROLLMENT_TOKEN = '9a6f30cc2dc7341e3f18307d26e608cf15907a5e0ed4a4f2bde6bb7446b4140a';
@@ -134,7 +136,10 @@ function blankScreen() {
         }
 
         displays.forEach(display => {
+            //const bounds = display.bounds;
+
             const bounds = display.bounds;
+            const fullBounds = display.bounds;
 
             const window = new BrowserWindow({
                 x: bounds.x,
@@ -172,6 +177,8 @@ function blankScreen() {
             });
 
             blankScreenWindows.push(window);
+            // Allow teacher-controlled mouse clicks to pass through the overlay.
+            window.setIgnoreMouseEvents(true);
 
 // Keep the privacy overlay visible to the student,
 // but exclude it from screen captures.
@@ -302,22 +309,26 @@ function blankScreen() {
             );
 
             window.once('ready-to-show', () => {
-                if (window.isDestroyed() || !isScreenBlanked) {
-                    return;
-                }
+    if (window.isDestroyed() || !isScreenBlanked) {
+        return;
+    }
 
-                window.show();
+    // Position the overlay over the entire monitor.
+    window.setBounds(fullBounds);
 
-                // Match this overlay to its own monitor.
-                window.setBounds(bounds);
+    // Show without activating fullscreen first.
+    window.show();
 
-                // Reinforce kiosk and topmost state.
-                window.setKiosk(true);
-                window.setFullScreen(true);
-                window.setAlwaysOnTop(true, 'screen-saver');
+    // Apply kiosk mode and reinforce full monitor coverage.
+    window.setKiosk(true);
+    window.setFullScreen(true);
 
-                window.focus();
-            });
+    window.setBounds(fullBounds);
+
+    window.setAlwaysOnTop(true, 'screen-saver');
+
+    window.focus();
+});
         });
 
         console.log(
@@ -334,14 +345,20 @@ function blankScreen() {
 
 // ==========================================
 // 6. RESTORE SCREEN
+
 // ==========================================
 
 function restoreScreen() {
+    // Always release physical input first.
+    inputGuard.setEnabled(false);
+
     isScreenBlanked = false;
 
     const windows = [...blankScreenWindows];
 
     blankScreenWindows = [];
+
+    // Keep the rest of your existing function unchanged.
 
     windows.forEach(window => {
         if (!window.isDestroyed()) {
@@ -356,6 +373,14 @@ function restoreScreen() {
 
     console.log('Student desktop restored.');
 }
+
+// Start the native helper without activating input blocking.
+inputGuard.start(() => {
+    console.log('[Input Guard] ESC pressed. Restoring screen.');
+    restoreScreen();
+}).catch(error => {
+    console.error('[Input Guard] Startup failed:', error.message);
+});
 
 // ==========================================
 // 7. KEEP AWAKE
@@ -601,10 +626,14 @@ function connectToCloud() {
     });
 
     // ADMIN: BLANK SCREEN
-    socket.on('blank-screen', () => {
-        console.log('Admin requested blank screen.');
-        blankScreen();
-    });
+socket.on('blank-screen', () => {
+    console.log('Admin requested blank screen.');
+
+    blankScreen();
+
+    // Do not activate the native input guard yet.
+    // Remote-input authorization and recovery need validation first.
+});
 
     // ADMIN: SCREEN ON
     socket.on('screen-on', () => {
@@ -671,6 +700,8 @@ function shutdownAgent() {
 
     stopStreaming();
     restoreScreen();
+    inputGuard.setEnabled(false);
+
 
     setKeepAwake(false);
 

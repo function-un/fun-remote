@@ -13,14 +13,21 @@ const server = http.createServer(app);
 
 const PORT = process.env.PORT || 3000;
 
-const ADMIN_TOKEN = process.env.FRS_ADMIN_TOKEN;
-const ENROLLMENT_TOKEN = process.env.FRS_ENROLLMENT_TOKEN;
+
+const ADMIN_TOKEN =
+    process.env.ADMIN_TOKEN ||
+    process.env.FRS_ADMIN_TOKEN;
+
+const ENROLLMENT_TOKEN =
+    process.env.ENROLLMENT_TOKEN ||
+    process.env.FRS_ENROLLMENT_TOKEN;
 
 if (!ADMIN_TOKEN || !ENROLLMENT_TOKEN) {
     throw new Error(
-        'Missing FRS_ADMIN_TOKEN or FRS_ENROLLMENT_TOKEN environment variable.'
+        "Missing ADMIN_TOKEN or ENROLLMENT_TOKEN in Render Environment."
     );
 }
+
 
 const DATA_FILE = path.join(__dirname, 'devices.json');
 

@@ -100,6 +100,7 @@ if (!gotLock) {
     });
 
     app.on('before-quit', () => {
+        require('./input-guard').stop();
         isQuitting = true;
     });
 

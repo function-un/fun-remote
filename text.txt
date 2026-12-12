@@ -3,15 +3,33 @@ npm run dist
 //"include": "build/installer.nsh"
 
 
-https://viewonce-c1qp.onrender.com
+
+
+https://fun-remote.onrender.com
 
 
 C:\Users\BiggPluggyy\Videos\FunctionRemoteV0.02SPEED\cloud-server> Write-Host "ADMIN TOKEN: $ADMIN_TOKEN"
 >> Write-Host "ENROLLMENT TOKEN: $ENROLLMENT_TOKEN"
-ADMIN TOKEN: a7ce46b2d8307897b36a0bf4f9774fb10fd79b1270b35e6b91a2a5e88779a2ae
+ADMIN TOKEN: 305be6cd7533289cf4a9dbd691416185889eea5645c1269173042cca41c43b9c
 ENROLLMENT TOKEN: 9a6f30cc2dc7341e3f18307d26e608cf15907a5e0ed4a4f2bde6bb7446b4140a
-PS C:\Users\BiggPluggyy\Videos\FunctionRemoteV0.02SPEED\cloud-server>
+PS C:\Users\BiggPluggyy\Videos\V0.02SPEED\cloud-server>
 
 
 
 const ENROLLMENT_TOKEN = '9a6f30cc2dc7341e3f18307d26e608cf15907a5e0ed4a4f2bde6bb7446b4140a';
+
+
+
+
+
+ADMIN_TOKEN=your_generated_token
+ENROLLMENT_TOKEN=your_existing_enrollment_token
+
+
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$token = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+$token
